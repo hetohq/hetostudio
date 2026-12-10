@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>هيتوستوديو — توليد فيديو من وصف نصي</title>
+<meta name="description" content="أداة مجانية من شركة هيتو: اكتب وصفًا نصيًا لمشهد، واحصل على مقطع فيديو قصير جاهز للمشاهدة والتنزيل.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0c0f;
+  --panel:#101419;
+  --panel-2:#141a21;
+  --line:#222a34;
+  --line-soft:#1a2027;
+  --text:#e9edf2;
+  --muted:#93a0ae;
+  --muted-2:#6f7c8a;
+  --accent:#cfd8e3;
+  --accent-2:#6f7cff;
+  --ok:#7fd1a8;
+  --warn:#e0b872;
+  --err:#e78c8c;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1100px 520px at 85% -10%, rgba(120,150,180,.10), transparent 60%),
+    radial-gradient(800px 400px at 5% 0%, rgba(120,150,180,.06), transparent 60%),
+    var(--bg);
+  color:var(--text);
+  font-family:"IBM Plex Sans Arabic","Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+  font-size:16px; line-height:1.75;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+
+/* الهيدر */
+header.site{position:sticky;top:0;z-index:20;background:rgba(10,12,15,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line-soft)}
+.bar{display:flex;align-items:center;gap:14px;height:66px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(180deg,#f2f5f8,#c9d3de);color:#0a0c0f;font-weight:700;font-size:19px;display:grid;place-items:center;flex:0 0 auto;font-family:Helvetica,Arial,sans-serif}
+.brand-txt{display:flex;flex-direction:column;line-height:1.25}
+.brand-name{font-weight:600;font-size:16px;letter-spacing:.2px}
+.brand-sub{font-size:12px;color:var(--muted-2)}
+.bar-spacer{flex:1}
+.account{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted-2)}
+.dot.on{background:var(--ok)}
+
+/* الهيرو */
+.hero{padding:44px 0 8px}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--muted-2);text-transform:uppercase;margin-bottom:14px}
+h1{font-size:2.05rem;line-height:1.35;margin:0 0 14px;font-weight:700;letter-spacing:-.2px}
+.lead{color:var(--muted);font-size:1.02rem;max-width:70ch;margin:0}
+
+/* الشبكة */
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px;margin:30px 0 60px;align-items:start}
+@media (max-width:880px){.grid{grid-template-columns:1fr}}
+
+.card{background:var(--panel);border:1px solid var(--line-soft);border-radius:var(--radius);padding:22px}
+.card h2{font-size:1.05rem;margin:0 0 16px;font-weight:600}
+
+/* الحقول */
+.fld{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+textarea,input[type=text],input[type=email],input[type=password]{
+  width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;
+  color:var(--text);font-family:inherit;font-size:15px;padding:13px 14px;line-height:1.7;
+  outline:none;transition:border-color .15s ease, box-shadow .15s ease;
+}
+textarea{min-height:132px;resize:vertical}
+textarea:focus,input:focus{border-color:#3a4656;box-shadow:0 0 0 3px rgba(111,124,255,.10)}
+.meta-row{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted-2);margin:9px 0 16px;flex-wrap:wrap}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{background:var(--panel-2);border:1px solid var(--line-soft);color:var(--muted);font-family:inherit;font-size:12.5px;padding:7px 11px;border-radius:999px;cursor:pointer;text-align:right;line-height:1.5}
+.chip:hover{border-color:var(--line);color:var(--text)}
+
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.opt label{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}
+select{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:inherit;font-size:14px;padding:11px 12px;outline:none}
+
+.btn{font-family:inherit;font-size:15px;font-weight:600;border-radius:11px;border:1px solid transparent;padding:12px 20px;cursor:pointer;transition:opacity .15s ease, transform .06s ease}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn-primary{background:linear-gradient(180deg,#f2f5f8,#c9d3de);color:#0a0c0f;width:100%}
+.btn-ghost{background:transparent;border-color:var(--line);color:var(--text)}
+.btn-sm{font-size:13px;padding:7px 13px;border-radius:9px}
+.btn-soft{background:var(--panel-2);border-color:var(--line);color:var(--text)}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions .btn-primary{width:auto;flex:1;min-width:180px}
+
+.hint{font-size:12.5px;color:var(--muted-2);margin:14px 0 0;line-height:1.8}
+.msg{margin-top:14px;font-size:13.5px;min-height:20px}
+.msg.err{color:var(--err)}
+.msg.ok{color:var(--ok)}
+
+/* النتيجة */
+.stage h2{font-size:1.05rem;margin:0 0 16px;font-weight:600}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:38px 20px;text-align:center;color:var(--muted-2);font-size:14px;display:flex;flex-direction:column;gap:12px;align-items:center}
+video{width:100%;border-radius:12px;background:#000;display:block}
+.video-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;color:var(--muted-2);margin-top:10px;flex-wrap:wrap}
+
+.progress{border:1px solid var(--line-soft);border-radius:12px;padding:22px;background:var(--panel-2)}
+.spinner{width:22px;height:22px;border-radius:50%;border:2px solid #2b3442;border-top-color:var(--accent);animation:spin 1s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.progress-title{text-align:center;font-size:15px;font-weight:600;margin-bottom:6px}
+.progress-sub{text-align:center;font-size:13px;color:var(--muted)}
+.bar-track{height:6px;background:#1b2129;border-radius:999px;overflow:hidden;margin-top:16px}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#6f7cff,#cfd8e3);transition:width .4s ease}
+
+.queue{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted-2);margin-top:12px}
+
+/* الحساب */
+.tabs{display:flex;gap:6px;background:var(--panel-2);border:1px solid var(--line-soft);border-radius:11px;padding:5px;margin-bottom:20px}
+.tab{flex:1;background:transparent;border:none;color:var(--muted);font-family:inherit;font-size:14px;font-weight:600;padding:9px;border-radius:8px;cursor:pointer}
+.tab.on{background:#1b2129;color:var(--text)}
+.field{margin-bottom:14px}
+.note{font-size:12.5px;color:var(--muted-2);line-height:1.9;margin-top:4px}
+
+/* سجل الفيديوهات */
+.history{margin-top:18px}
+.history h3{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 10px}
+.hitem{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line-soft);border-radius:11px;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.hitem .thumb{width:54px;height:32px;border-radius:6px;background:#1b2129;flex:0 0 auto;display:grid;place-items:center;font-size:11px;color:var(--muted-2);overflow:hidden}
+.hitem .thumb img{width:100%;height:100%;object-fit:cover}
+.hitem .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.badge{font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted-2)}
+.badge.done{color:var(--ok);border-color:#22402f}
+.badge.fail{color:var(--err);border-color:#432a2a}
+.badge.wait{color:var(--warn);border-color:#3d3524}
+
+footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(--muted-2);font-size:12.5px}
+.foot-row{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap bar">
+    <div class="brand">
+      <div class="mark">H</div>
+      <div class="brand-txt">
+        <span class="brand-name">هيتوستوديو</span>
+        <span class="brand-sub">من وصف نصي إلى مقطع فيديو</span>
+      </div>
+    </div>
+    <div class="bar-spacer"></div>
+    <div class="account">
+      <span class="dot" id="accDot"></span>
+      <span id="accText">غير مسجّل الدخول</span>
+      <button class="btn btn-ghost btn-sm hidden" id="logoutBtn" type="button">تسجيل الخروج</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <div class="hero">
+      <div class="eyebrow">HETO · أداة مجانية</div>
+      <h1>حوّل وصفك النصي إلى مقطع فيديو</h1>
+      <p class="lead">
+        اكتب وصفًا واضحًا للمشهد، وستحصل على مقطع قصير جاهز للمشاهدة والتنزيل.
+        التوليد يجري على خوادمنا، فلا تحتاج إلى أي حساب عند مزوّد خارجي ولا إلى أي دفع.
+        حسابك هنا في هيتوستوديو فقط.
+      </p>
+    </div>
+
+    <div class="grid">
+
+      <!-- العمود الأول: الحساب أو المحرّر -->
+      <div>
+        <!-- بطاقة الحساب -->
+        <div class="card" id="authCard">
+          <h2>حسابك في هيتوستوديو</h2>
+          <div class="tabs">
+            <button class="tab on" id="tabSignup" type="button">حساب جديد</button>
+            <button class="tab" id="tabLogin" type="button">تسجيل الدخول</button>
+          </div>
+
+          <form id="authForm" autocomplete="on">
+            <div class="field hidden" id="nameField">
+              <label class="fld" for="name">الاسم</label>
+              <input type="text" id="name" name="name" autocomplete="name" placeholder="اسمك">
+            </div>
+            <div class="field">
+              <label class="fld" for="email">البريد الإلكتروني</label>
+              <input type="email" id="email" name="email" autocomplete="email" placeholder="name@example.com" required>
+            </div>
+            <div class="field">
+              <label class="fld" for="password">كلمة المرور</label>
+              <input type="password" id="password" name="password" autocomplete="current-password" placeholder="٨ أحرف على الأقل" required>
+            </div>
+            <button class="btn btn-primary" id="authSubmit" type="submit">إنشاء الحساب</button>
+          </form>
+          <p class="note">
+            الحساب مجاني، ويُستخدم لحفظ فيديوهاتك وحدك. لا نطلب أي بيانات دفع.
+          </p>
+          <div class="msg" id="authMsg" role="status" aria-live="polite"></div>
+        </div>
+
+        <!-- المحرّر -->
+        <div class="card hidden" id="composerCard">
+          <h2>وصف الفيديو</h2>
+          <label class="fld sr" for="prompt">وصف الفيديو</label>
+          <textarea id="prompt" maxlength="800" placeholder="مثال: بحيرة هادئة عند الغروب، انعكاس الغيوم على سطح الماء، لقطة جوية بطيئة تتحرك للأمام."></textarea>
+          <div class="meta-row">
+            <span id="charCount">٠ / ٨٠٠</span>
+            <span>اذكر الموضوع والحركة وحركة الكاميرا والإضاءة.</span>
+          </div>
+
+          <div class="chips" id="chips">
+            <button class="chip" type="button">قطرة ماء تسقط في بحيرة هادئة، حركة بطيئة</button>
+            <button class="chip" type="button">شارع مصري قديم ليلًا، أضواء دافئة، كاميرا تتحرك للأمام</button>
+            <button class="chip" type="button">سحاب رمادي يتحرك فوق صحراء، تصوير جوي واسع</button>
+            <button class="chip" type="button">مكتب هادئ، دفتر وقلم، ضوء نافذة ناعم، لقطة ثابتة</button>
+          </div>
+
+          <div class="opts">
+            <div class="opt">
+              <label for="seconds">مدة المقطع</label>
+              <select id="seconds">
+                <option value="4">٤ ثوانٍ</option>
+                <option value="5" selected>٥ ثوانٍ</option>
+                <option value="6">٦ ثوانٍ</option>
+                <option value="8">٨ ثوانٍ</option>
+              </select>
+            </div>
+            <div class="opt">
+              <label for="aspect">اتجاه المقطع</label>
+              <select id="aspect">
+                <option value="16:9" selected>أفقي (١٦:٩)</option>
+                <option value="9:16">رأسي (٩:١٦)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-primary" id="genBtn" type="button">أنشئ الفيديو</button>
+          </div>
+          <p class="hint">
+            الفيديوهات تُولَّد واحدًا بعد الآخر. وقت الانتظار يعتمد على عدد الطلبات قبلك،
+            وغالبًا من دقيقة إلى عدة دقائق. الحد الحالي: <span id="capText">٣ فيديوهات لكل حساب في اليوم</span>.
+          </p>
+          <div class="msg" id="msg" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- العمود الثاني: النتيجة -->
+      <div class="card stage">
+        <h2>النتيجة</h2>
+
+        <div class="empty" id="emptyState">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#93a0ae" stroke-width="1.4">
+            <rect x="2" y="5" width="14" height="14" rx="2.5"></rect>
+            <path d="M16 10.5l6-3.5v10l-6-3.5z"></path>
+          </svg>
+          <span id="emptyText">سيظهر الفيديو هنا بعد اكتمال التوليد.</span>
+        </div>
+
+        <div class="progress hidden" id="progressState">
+          <div class="spinner"></div>
+          <div class="progress-title" id="progressTitle">طلبك في الطابور</div>
+          <div class="progress-sub" id="progressSub">نبدأ التوليد حالما يصل دورك.</div>
+          <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+          <div class="queue">
+            <span id="queuePos"></span>
+            <span id="elapsed"></span>
+          </div>
+        </div>
+
+        <div class="hidden" id="videoState">
+          <video id="video" controls playsinline preload="metadata"></video>
+          <div class="video-meta">
+            <span id="videoMeta"></span>
+            <span>
+              <a id="dlBtn" class="btn btn-soft btn-sm" href="#" download>تنزيل المقطع</a>
+            </span>
+          </div>
+          <div class="actions" style="margin-top:14px">
+            <button class="btn btn-soft btn-sm" id="againBtn" type="button">فيديو جديد</button>
+          </div>
+        </div>
+
+        <div class="history hidden" id="historyBox">
+          <h3>فيديوهاتك السابقة</h3>
+          <div id="historyList"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap foot-row">
+    <span>هيتوستوديو — إحدى أدوات شركة هيتو</span>
+    <span>الفيديوهات مولَّدة بالذكاء الاصطناعي، وقد تختلف عن الوصف.</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const state = { user: null, mode: 'signup', job: null, poll: null, startedAt: 0, dailyLimit: 3, used: 0 };
+
+  const arDigits = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+
+  async function api(path, opts) {
+    const res = await fetch(path, Object.assign({ credentials: 'same-origin', headers: { 'content-type': 'application/json' } }, opts || {}));
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = {}; }
+    if (!res.ok) {
+      const err = new Error(data.message || 'تعذّر إكمال الطلب.');
+      err.code = data.error;
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function setMsg(el, text, kind) {
+    el.textContent = text || '';
+    el.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function showLoggedIn(user, dailyLimit, used) {
+    state.user = user;
+    state.dailyLimit = dailyLimit || state.dailyLimit;
+    state.used = used || 0;
+    $('accDot').classList.add('on');
+    $('accText').textContent = user.name;
+    $('logoutBtn').classList.remove('hidden');
+    $('authCard').classList.add('hidden');
+    $('composerCard').classList.remove('hidden');
+    $('emptyText').textContent = 'سيظهر الفيديو هنا بعد اكتمال التوليد.';
+    updateCap();
+    loadHistory();
+  }
+
+  function showLoggedOut() {
+    state.user = null;
+    $('accDot').classList.remove('on');
+    $('accText').textContent = 'غير مسجّل الدخول';
+    $('logoutBtn').classList.add('hidden');
+    $('authCard').classList.remove('hidden');
+    $('composerCard').classList.add('hidden');
+    $('historyBox').classList.add('hidden');
+  }
+
+  function updateCap() {
+    const left = Math.max(0, state.dailyLimit - state.used);
+    $('capText').textContent = arDigits(state.dailyLimit) + ' فيديوهات لكل حساب في اليوم' +
+      (state.user ? ' (المتبقي اليوم: ' + arDigits(left) + ')' : '');
+  }
+
+  /* --- الحساب --- */
+  function setMode(mode) {
+    state.mode = mode;
+    $('tabSignup').classList.toggle('on', mode === 'signup');
+    $('tabLogin').classList.toggle('on', mode === 'login');
+    $('nameField').classList.toggle('hidden', mode === 'login');
+    $('authSubmit').textContent = mode === 'signup' ? 'إنشاء الحساب' : 'تسجيل الدخول';
+    $('password').setAttribute('autocomplete', mode === 'signup' ? 'new-password' : 'current-password');
+    setMsg($('authMsg'), '');
+  }
+
+  $('tabSignup').onclick = () => setMode('signup');
+  $('tabLogin').onclick = () => setMode('login');
+
+  $('authForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('authSubmit');
+    btn.disabled = true;
+    setMsg($('authMsg'), 'جارٍ التنفيذ…');
+    try {
+      const payload = {
+        email: $('email').value.trim(),
+        password: $('password').value
+      };
+      if (state.mode === 'signup') payload.name = $('name').value.trim();
+      const data = await api(state.mode === 'signup' ? '/api/auth/signup' : '/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      setMsg($('authMsg'), '');
+      showLoggedIn(data.user, data.dailyLimit, 0);
+    } catch (err) {
+      setMsg($('authMsg'), err.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  $('logoutBtn').onclick = async () => {
+    try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+    stopPolling();
+    state.job = null;
+    $('videoState').classList.add('hidden');
+    $('progressState').classList.add('hidden');
+    $('emptyState').classList.remove('hidden');
+    showLoggedOut();
+  };
+
+  /* --- المحرّر --- */
+  $('prompt').oninput = () => {
+    $('charCount').textContent = arDigits($('prompt').value.length) + ' / ٨٠٠';
+  };
+  Array.from($('chips').children).forEach((chip) => {
+    chip.onclick = () => {
+      $('prompt').value = chip.textContent.trim();
+      $('prompt').dispatchEvent(new Event('input'));
+      $('prompt').focus();
+    };
+  });
+
+  $('genBtn').onclick = async () => {
+    const prompt = $('prompt').value.trim();
+    if (prompt.length < 10) { setMsg($('msg'), 'اكتب وصفًا أطول قليلًا للمشهد.', 'err'); return; }
+    $('genBtn').disabled = true;
+    setMsg($('msg'), 'جارٍ إرسال الطلب…');
+    try {
+      const data = await api('/api/jobs', {
+        method: 'POST',
+        body: JSON.stringify({ prompt, seconds: $('seconds').value, aspect: $('aspect').value })
+      });
+      state.used = data.used || state.used + 1;
+      updateCap();
+      setMsg($('msg'), '');
+      startJob(data.job);
+    } catch (err) {
+      setMsg($('msg'), err.message, 'err');
+    } finally {
+      $('genBtn').disabled = false;
+    }
+  };
+
+  $('againBtn').onclick = () => {
+    $('videoState').classList.add('hidden');
+    $('emptyState').classList.remove('hidden');
+    $('prompt').focus();
+  };
+
+  /* --- متابعة الطلب --- */
+  function startJob(job) {
+    state.job = job;
+    state.startedAt = Date.now();
+    $('emptyState').classList.add('hidden');
+    $('videoState').classList.add('hidden');
+    $('progressState').classList.remove('hidden');
+    renderJob(job);
+    stopPolling();
+    state.poll = setInterval(pollJob, 3000);
+  }
+
+  function stopPolling() {
+    if (state.poll) { clearInterval(state.poll); state.poll = null; }
+  }
+
+  function renderJob(job) {
+    state.job = job;
+    if (job.status === 'done' && job.url) {
+      stopPolling();
+      $('progressState').classList.add('hidden');
+      $('emptyState').classList.add('hidden');
+      $('videoState').classList.remove('hidden');
+      const v = $('video');
+      if (v.src !== job.url) v.src = job.url;
+      $('dlBtn').href = job.url;
+      $('videoMeta').textContent = 'مدة ' + arDigits(job.seconds) + ' ثوانٍ · ' + (job.aspect === '9:16' ? 'رأسي' : 'أفقي');
+      loadHistory();
+      return;
+    }
+    if (job.status === 'failed') {
+      stopPolling();
+      $('progressState').classList.add('hidden');
+      $('emptyState').classList.remove('hidden');
+      $('emptyText').textContent = 'تعذّر إكمال هذا الطلب. جرّب وصفًا آخر أو أعد المحاولة بعد قليل.';
+      loadHistory();
+      return;
+    }
+    $('progressState').classList.remove('hidden');
+    const generating = job.status === 'generating';
+    $('progressTitle').textContent = generating ? 'جارٍ توليد المقطع' : 'طلبك في الطابور';
+    $('progressSub').textContent = generating
+      ? 'التوليد يستغرق عادة من دقيقة إلى ثلاث دقائق.'
+      : 'نبدأ التوليد حالما يصل دورك.';
+    $('barFill').style.width = generating ? '65%' : '12%';
+    $('queuePos').textContent = job.position ? 'ترتيبك في الطابور: ' + arDigits(job.position) : (generating ? 'دورك الآن' : '');
+    const secs = Math.round((Date.now() - state.startedAt) / 1000);
+    $('elapsed').textContent = 'منتظر منذ ' + arDigits(Math.max(0, secs)) + ' ثانية';
+  }
+
+  async function pollJob() {
+    if (!state.job) return;
+    try {
+      const data = await api('/api/jobs/' + state.job.id);
+      renderJob(data.job);
+    } catch (err) {
+      if (err.status === 401) { stopPolling(); showLoggedOut(); }
+    }
+  }
+
+  function renderDone(job) {
+    $('emptyState').classList.add('hidden');
+    $('progressState').classList.add('hidden');
+    $('videoState').classList.remove('hidden');
+    const v = $('video');
+    if (v.src !== job.url) v.src = job.url;
+    $('dlBtn').href = job.url;
+    $('videoMeta').textContent = 'مدة ' + arDigits(job.seconds) + ' ثوانٍ · ' + (job.aspect === '9:16' ? 'رأسي' : 'أفقي');
+  }
+
+  /* --- السجل --- */
+  async function loadHistory() {
+    try {
+      const data = await api('/api/jobs');
+      const jobs = (data.jobs || []).filter((j) => j.id !== (state.job && state.job.id));
+      const box = $('historyBox');
+      const list = $('historyList');
+      if (!jobs.length) { box.classList.add('hidden'); return; }
+      list.innerHTML = '';
+      jobs.slice(0, 6).forEach((j) => {
+        const row = document.createElement('div');
+        row.className = 'hitem';
+        const badge = j.status === 'done' ? '<span class="badge done">جاهز</span>'
+          : j.status === 'failed' ? '<span class="badge fail">تعذّر</span>'
+          : '<span class="badge wait">قيد التنفيذ</span>';
+        row.innerHTML = '<span class="txt"></span>' + badge;
+        row.querySelector('.txt').textContent = j.prompt;
+        if (j.status === 'done' && j.url) {
+          row.style.cursor = 'pointer';
+          row.onclick = () => {
+            $('emptyState').classList.add('hidden');
+            $('progressState').classList.add('hidden');
+            $('videoState').classList.remove('hidden');
+            const v = $('video');
+            v.src = j.url;
+            $('dlBtn').href = j.url;
+            $('videoMeta').textContent = 'مدة ' + arDigits(j.seconds) + ' ثوانٍ · ' + (j.aspect === '9:16' ? 'رأسي' : 'أفقي');
+          };
+        }
+        list.appendChild(row);
+      });
+      box.classList.remove('hidden');
+      if (!state.job) {
+        const done = jobs.find((j) => j.status === 'done' && j.url);
+        if (done) renderDone(done);
+      }
+    } catch (e) { /* السجل اختياري */ }
+  }
+
+  /* --- الإقلاع --- */
+  (async function boot() {
+    setMode('signup');
+    $('prompt').dispatchEvent(new Event('input'));
+    try {
+      const data = await api('/api/me');
+      if (data.user) {
+        showLoggedIn(data.user, data.dailyLimit, data.used);
+        const list = await api('/api/jobs');
+        const active = (list.jobs || []).find((j) => j.status === 'queued' || j.status === 'generating');
+        if (active) startJob(active);
+        const done = (list.jobs || []).find((j) => j.status === 'done');
+        if (!active && done) {
+          $('emptyState').classList.add('hidden');
+          $('videoState').classList.remove('hidden');
+          $('video').src = done.url;
+          $('dlBtn').href = done.url;
+          $('videoMeta').textContent = 'مدة ' + arDigits(done.seconds) + ' ثوانٍ · ' + (done.aspect === '9:16' ? 'رأسي' : 'أفقي');
+        }
+      } else {
+        showLoggedOut();
+      }
+    } catch (e) {
+      showLoggedOut();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
