@@ -147,6 +147,8 @@ video{width:100%;border-radius:12px;background:#000;display:block}
 footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(--muted-2);font-size:12.5px}
 .foot-row{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
 
+.status-row{margin-bottom:10px}
+
 .hidden{display:none !important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
@@ -188,17 +190,12 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
 
       <!-- العمود الأول: الحساب أو المحرّر -->
       <div>
-        <!-- حالة ما قبل الافتتاح -->
-        <div class="card hidden" id="prelaunchCard">
-          <h2>الموقع يفتح الليلة</h2>
+        <!-- حالة التوليد -->
+        <div class="card hidden" id="statusCard">
+          <div class="status-row"><span class="badge wait">قيد الصيانة</span></div>
+          <h2>التوليد متوقف مؤقتًا</h2>
           <p class="note" style="margin-top:0">
-            نُنهي الآن تجهيز خوادم التوليد. الحساب والتوليد يعملان بدءًا من الساعة ٢:٠٠ بعد منتصف الليل بتوقيت القاهرة.
-          </p>
-          <button class="btn btn-primary" type="button" disabled style="opacity:.65;cursor:not-allowed">
-            الفيديو يعود الساعة ٢ بعد منتصف الليل
-          </button>
-          <p class="note">
-            يمكنك قراءة ما تفعله الأداة الآن، وسيصبح إنشاء الحساب والتوليد متاحًا في الموعد.
+            الموقع والحساب يعملان الآن. توليد الفيديو متوقف مؤقتًا عند المزوّد، ويعود تلقائيًا من دون أي إجراء منك.
           </p>
         </div>
 
@@ -610,13 +607,9 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
   }
 
   /* --- الإقلاع --- */
-  const PRELAUNCH = false; // اضبطها false عند فتح التوليد
+  const GEN_DOWN = true; // اضبطها false عند عودة التوليد
   (async function boot() {
-    if (PRELAUNCH) {
-      $('authCard').classList.add('hidden');
-      $('prelaunchCard').classList.remove('hidden');
-      return;
-    }
+    if (GEN_DOWN) $('statusCard').classList.remove('hidden');
     setMode('signup');
     $('prompt').dispatchEvent(new Event('input'));
     try {
