@@ -3,8 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>هيتوستوديو — توليد فيديو من وصف نصي</title>
-<meta name="description" content="أداة مجانية من شركة هيتو: اكتب وصفًا نصيًا لمشهد، واحصل على مقطع فيديو قصير جاهز للمشاهدة والتنزيل.">
+<title>Kinora — توليد فيديو من وصف نصي</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kinora — توليد فيديو من وصف نصي">
+<meta property="og:description" content="اكتب وصفًا نصيًا لمشهد، واحصل على مقطع فيديو قصير جاهز للمشاهدة والتنزيل.">
+<meta property="og:site_name" content="Kinora">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Kinora — توليد فيديو من وصف نصي">
+<meta name="twitter:description" content="اكتب وصفًا نصيًا لمشهد، واحصل على مقطع فيديو قصير جاهز للمشاهدة والتنزيل.">
+<meta name="description" content="Kinora: اكتب وصفًا نصيًا لمشهد، واحصل على مقطع فيديو قصير جاهز للمشاهدة والتنزيل.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -149,9 +156,9 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
 <header class="site">
   <div class="wrap bar">
     <div class="brand">
-      <div class="mark">H</div>
+      <div class="mark">K</div>
       <div class="brand-txt">
-        <span class="brand-name">هيتوستوديو</span>
+        <span class="brand-name">Kinora</span>
         <span class="brand-sub">من وصف نصي إلى مقطع فيديو</span>
       </div>
     </div>
@@ -168,12 +175,12 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
   <div class="wrap">
 
     <div class="hero">
-      <div class="eyebrow">HETO · أداة مجانية</div>
+      <div class="eyebrow">KINORA · أداة مجانية</div>
       <h1>حوّل وصفك النصي إلى مقطع فيديو</h1>
       <p class="lead">
         اكتب وصفًا واضحًا للمشهد، وستحصل على مقطع قصير جاهز للمشاهدة والتنزيل.
         التوليد يجري على خوادمنا، فلا تحتاج إلى أي حساب عند مزوّد خارجي ولا إلى أي دفع.
-        حسابك هنا في هيتوستوديو فقط.
+        حسابك هنا في Kinora فقط.
       </p>
     </div>
 
@@ -181,9 +188,23 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
 
       <!-- العمود الأول: الحساب أو المحرّر -->
       <div>
+        <!-- حالة ما قبل الافتتاح -->
+        <div class="card hidden" id="prelaunchCard">
+          <h2>الموقع يفتح الليلة</h2>
+          <p class="note" style="margin-top:0">
+            نُنهي الآن تجهيز خوادم التوليد. الحساب والتوليد يعملان بدءًا من الساعة ٢:٠٠ بعد منتصف الليل بتوقيت القاهرة.
+          </p>
+          <button class="btn btn-primary" type="button" disabled style="opacity:.65;cursor:not-allowed">
+            الفيديو يعود الساعة ٢ بعد منتصف الليل
+          </button>
+          <p class="note">
+            يمكنك قراءة ما تفعله الأداة الآن، وسيصبح إنشاء الحساب والتوليد متاحًا في الموعد.
+          </p>
+        </div>
+
         <!-- بطاقة الحساب -->
         <div class="card" id="authCard">
-          <h2>حسابك في هيتوستوديو</h2>
+          <h2>حسابك في Kinora</h2>
           <div class="tabs">
             <button class="tab on" id="tabSignup" type="button">حساب جديد</button>
             <button class="tab" id="tabLogin" type="button">تسجيل الدخول</button>
@@ -305,7 +326,7 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
 
 <footer class="site">
   <div class="wrap foot-row">
-    <span>هيتوستوديو — إحدى أدوات شركة هيتو</span>
+    <span>Kinora — أداة من شركة هيتو</span>
     <span>الفيديوهات مولَّدة بالذكاء الاصطناعي، وقد تختلف عن الوصف.</span>
   </div>
 </footer>
@@ -461,12 +482,32 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
     $('progressState').classList.remove('hidden');
     renderJob(job);
     stopPolling();
-    state.poll = setInterval(pollJob, 3000);
+    schedulePoll(8000);
+  }
+
+  // جدولة قراءة واحدة فقط في كل مرة، وبفاصل يطول مع الانتظار في الطابور
+  function schedulePoll(delay) {
+    stopPolling();
+    if (document.hidden) return; // لا نستهلك أي طلب والتَبويب في الخلفية
+    state.poll = setTimeout(async () => {
+      state.poll = null;
+      await pollJob();
+      if (state.job && (state.job.status === 'queued' || state.job.status === 'generating')) {
+        schedulePoll(state.job.status === 'generating' ? 8000 : 15000);
+      }
+    }, delay);
   }
 
   function stopPolling() {
-    if (state.poll) { clearInterval(state.poll); state.poll = null; }
+    if (state.poll) { clearTimeout(state.poll); state.poll = null; }
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!state.job) return;
+    const active = state.job.status === 'queued' || state.job.status === 'generating';
+    if (document.hidden) stopPolling();
+    else if (active) schedulePoll(1000);
+  });
 
   function renderJob(job) {
     state.job = job;
@@ -478,7 +519,14 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
       const v = $('video');
       if (v.src !== job.url) v.src = job.url;
       $('dlBtn').href = job.url;
-      $('videoMeta').textContent = 'مدة ' + arDigits(job.seconds) + ' ثوانٍ · ' + (job.aspect === '9:16' ? 'رأسي' : 'أفقي');
+      const aspectText = job.aspect === '9:16' ? 'رأسي' : 'أفقي';
+      $('videoMeta').textContent = 'مدة ' + arDigits(job.seconds) + ' ثوانٍ · ' + aspectText;
+      // نعرض المدة الفعلية للملف بعد ما يُقرأ، فقد تكون أقصر من المطلوبة
+      v.addEventListener('loadedmetadata', () => {
+        if (isFinite(v.duration) && v.duration > 0) {
+          $('videoMeta').textContent = 'مدة ' + arDigits(Math.round(v.duration * 10) / 10) + ' ثانية · ' + aspectText;
+        }
+      }, { once: true });
       loadHistory();
       return;
     }
@@ -562,7 +610,13 @@ footer.site{border-top:1px solid var(--line-soft);padding:24px 0 40px;color:var(
   }
 
   /* --- الإقلاع --- */
+  const PRELAUNCH = false; // اضبطها false عند فتح التوليد
   (async function boot() {
+    if (PRELAUNCH) {
+      $('authCard').classList.add('hidden');
+      $('prelaunchCard').classList.remove('hidden');
+      return;
+    }
     setMode('signup');
     $('prompt').dispatchEvent(new Event('input'));
     try {

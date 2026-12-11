@@ -3,6 +3,20 @@
 
 const AGNES_BASE = 'https://apihub.agnes-ai.com';
 const MODEL = 'agnes-video-2.5-flash';
+// حاجز التكلفة: الموديل المجاني الوحيد المسموح. أي موديل آخر مرفوض تمامًا.
+const ALLOWED_MODELS = ['agnes-video-2.5-flash'];
+// إن ظهر في أي رد أي مبلغ أكبر من صفر، نوقف الطلبات ونسجّل تحذيرًا.
+const BILLING_KEYS = /^(cost|price|amount|charge|fee|billing|total_cost|unit_price|usd|total_price)$/i;
+function billingAmount(obj, depth = 0) {
+  if (!obj || typeof obj !== 'object' || depth > 4) return 0;
+  let total = 0;
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'number' && BILLING_KEYS.test(k) && v > 0) total += v;
+    else if (typeof v === 'string' && BILLING_KEYS.test(k) && /^[0-9.]+$/.test(v) && Number(v) > 0) total += Number(v);
+    else if (typeof v === 'object') total += billingAmount(v, depth + 1);
+  }
+  return total;
+}
 const SESSION_DAYS = 30;
 const DAILY_LIMIT = 3;          // فيديوهات لكل حساب في اليوم
 const MAX_PENDING_PER_USER = 2; // طلبات معلّقة لكل حساب
@@ -10,6 +24,7 @@ const MAX_QUEUE = 40;           // أقصى طول للطابور كله
 const SUBMIT_GAP_MS = 62000;    // فاصل بين كل إرسال وآخر (حد Agnes: طلب/دقيقة)
 const POLL_GAP_MS = 5000;       // فاصل قراءة حالة الطلب الجاري
 const JOB_TIMEOUT_MS = 20 * 60 * 1000;
+const CLAIM_STALE_MS = 10 * 60 * 1000; // مهلة العامل قبل اعتبار الطلب معلّقًا (طابور Agnes قد يمتلئ دقائق)
 
 /* ---------- أدوات عامة ---------- */
 
@@ -135,6 +150,9 @@ async function agnesCreate(env, job) {
     size: '720P',
     aspect_ratio: job.aspect,
   };
+  if (!ALLOWED_MODELS.includes(MODEL)) {
+    return { ok: false, error: 'model_not_allowed', blocked: true };
+  }
   const res = await fetch(`${AGNES_BASE}/v1/videos`, {
     method: 'POST',
     headers: {
@@ -158,6 +176,11 @@ async function agnesCreate(env, job) {
       queueFull: /queue/i.test(String(data.code) + String(data.message || '')),
       raw: text.slice(0, 300),
     };
+  }
+  const charged = billingAmount(data);
+  if (charged > 0) {
+    await setMeta(env.DB, 'billing_alert', JSON.stringify({ at: now(), amount: charged, raw: text.slice(0, 300) })).catch(() => {});
+    return { ok: false, error: 'billing_detected', blocked: true, raw: text.slice(0, 300) };
   }
   const payload = data.data || data;
   const videoId = payload.video_id || payload.id || null;
@@ -190,11 +213,22 @@ async function agnesPoll(env, videoId) {
 /* ---------- المحرّك: خطوة من الطابور ---------- */
 
 async function tick(env) {
+  // في وضع الوصلة، عامل GitHub Actions هو المسؤول عن الإرسال والمتابعة والتسجيل.
+  // إيقاف المحرّك هنا يوفّر كتابات D1 في كل طلب.
+  if (String(env.RELAY_MODE || '') === '1') return;
   const db = env.DB;
   const t = now();
   const lastTick = Number(await getMeta(db, 'last_tick')) || 0;
   if (t - lastTick < 2000) return;
   await setMeta(db, 'last_tick', t);
+
+  // ٠) استعادة الطلبات المعلّقة: claimed لكن لم يُرسل خلال ٣ دقائق
+  await db
+    .prepare(
+      "UPDATE jobs SET status='queued', started_at=NULL, next_try_at=? WHERE status='generating' AND (video_id IS NULL OR video_id='') AND started_at < ?"
+    )
+    .bind(t, t - CLAIM_STALE_MS)
+    .run();
 
   // ١) متابعة الطلب الجاري
   const gen = await db
@@ -364,6 +398,23 @@ async function queuePosition(db, job) {
   return Number(row.n) + 1;
 }
 
+/* تنبيه عامل التوليد على GitHub (repository_dispatch) */
+async function wakeWorker(env) {
+  if (!env.GH_TOKEN) return;
+  try {
+    await fetch('https://api.github.com/repos/hetohq/hetostudio/actions/workflows/render.yml/dispatches', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${env.GH_TOKEN}`,
+        accept: 'application/vnd.github+json',
+        'content-type': 'application/json',
+        'user-agent': 'hetostudio-worker',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+  } catch (e) {}
+}
+
 async function handleCreateJob(request, env, user, ctx) {
   const db = env.DB;
   let body;
@@ -415,6 +466,8 @@ async function handleCreateJob(request, env, user, ctx) {
 
   const job = await db.prepare('SELECT * FROM jobs WHERE id = ?').bind(id).first();
   ctx.waitUntil(tick(env).catch(() => {}));
+  // تنبيه فوري لعامل GitHub Actions حتى لا نعتمد على الـcron وحده
+  ctx.waitUntil(wakeWorker(env));
   return json({ job: publicJob(job, await queuePosition(db, job)), dailyLimit: DAILY_LIMIT, used: used + 1 });
 }
 
@@ -422,23 +475,29 @@ async function handleGetJob(env, user, jobId, ctx) {
   const db = env.DB;
   const job = await db.prepare('SELECT * FROM jobs WHERE id = ? AND user_id = ?').bind(jobId, user.id).first();
   if (!job) return json({ error: 'not_found' }, 404);
-  const pos = await queuePosition(db, job);
-  ctx.waitUntil(tick(env).catch(() => {}));
-  return json({
-    job: publicJob(job, pos),
-    queueLength: await db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued','generating')").first().then((r) => Number(r.n)),
-  });
+  // قراءة الحالة مسار خفيف: لا محرّك، ولا استعلامات إلا عند الحاجة
+  if (job.status === 'queued') {
+    const pos = await queuePosition(db, job);
+    const n = await db
+      .prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued','generating')")
+      .first()
+      .then((r) => Number(r.n));
+    return json({ job: publicJob(job, pos), queueLength: n });
+  }
+  return json({ job: publicJob(job, 0), queueLength: 0 });
 }
 
 async function handleListJobs(env, user, ctx) {
   const db = env.DB;
   const rows = await db
-    .prepare('SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT 12')
+    .prepare('SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT 8')
     .bind(user.id)
     .all();
-  ctx.waitUntil(tick(env).catch(() => {}));
   const list = [];
-  for (const row of rows.results || []) list.push(publicJob(row, await queuePosition(db, row)));
+  for (const row of rows.results || []) {
+    // حساب الترتيب يُطلب فقط للطلبات التي ما زالت في الطابور
+    list.push(publicJob(row, row.status === 'queued' ? await queuePosition(db, row) : 0));
+  }
   return json({ jobs: list, dailyLimit: DAILY_LIMIT });
 }
 
@@ -457,6 +516,13 @@ export async function onRequest(context) {
 
       if (path === '/api/internal/claim' && method === 'POST') {
         const t = now();
+        // استعادة أي طلب عُلِّق بلا مهمة (انقطاع عامل)
+        await db
+          .prepare(
+            "UPDATE jobs SET status='queued', started_at=NULL, next_try_at=NULL WHERE status='generating' AND (video_id IS NULL OR video_id='') AND started_at < ?"
+          )
+          .bind(t - CLAIM_STALE_MS)
+          .run();
         const job = await db
           .prepare(
             "SELECT * FROM jobs WHERE status='queued' AND (next_try_at IS NULL OR next_try_at <= ?) ORDER BY created_at LIMIT 1"
@@ -468,7 +534,7 @@ export async function onRequest(context) {
           .prepare("UPDATE jobs SET status='generating', started_at=?, attempts=attempts+1, next_try_at=NULL WHERE id=?")
           .bind(t, job.id)
           .run();
-        return json({ job: { id: job.id, prompt: job.prompt, seconds: job.seconds, aspect: job.aspect } });
+        return json({ job: { id: job.id, prompt: job.prompt, seconds: job.seconds, aspect: job.aspect, videoId: job.video_id || null } });
       }
 
       if (path === '/api/internal/result' && method === 'POST') {
@@ -502,7 +568,8 @@ export async function onRequest(context) {
     }
 
     if (path === '/api/health') {
-      return json({ ok: true, time: now(), model: MODEL });
+      const alert = await getMeta(env.DB, 'billing_alert').catch(() => null);
+      return json({ ok: true, time: now(), model: MODEL, billingAlert: alert ? JSON.parse(alert) : null });
     }
 
     if (path === '/api/auth/signup' && method === 'POST') return await handleSignup(request, env);
